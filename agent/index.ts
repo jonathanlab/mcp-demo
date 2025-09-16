@@ -27,13 +27,14 @@ const MCP_CONFIG: Record<string, McpServerConfig> = {
             `Authorization:Bearer ${POSTHOG_PERSONAL_API_KEY}`,
         ],
     },
-    // github: {
-    //     type: "http",
-    //     url: "https://api.githubcopilot.com/mcp/",
-    //     headers: {
-    //         Authorization: `Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}`,
-    //     },
-    // },
+    github: {
+        type: "http",
+        url: "https://api.githubcopilot.com/mcp/",
+        headers: {
+            Authorization: `Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}`,
+            "X-MCP-Toolsets": "issues,pull_requests",
+        },
+    },
 };
 
 async function* generateMessages() {
@@ -64,18 +65,19 @@ If you can't resolve the bug, don't do anything.
   3. Then run in parallel:
     - Create new branch if needed
     - Push to remote with -u flag if needed
-    - Create PR using gh pr create with this format:
+    - Create PR using GitHub MCP server with a semantic commit title and this format for the description:
 
-  gh pr create --title "the pr title" --body "$(cat <<'EOF'
   ## Summary
   <1-3 bullet points>
 
   ## Test plan
   [Checklist of TODOs for testing the pull request...]
-
+ 
+  4. Checkout to the base branch once done.
 
   Important notes:
-  - I use the gh command via Bash tool for all GitHub tasks
+  - I'll use the GitHub MCP server for all GitHub tasks.
+  - I won't use the gh command via Bash tool for all GitHub tasks.
   - I never update git config
   - I return the PR URL when done
   - I use a HEREDOC to pass the body to ensure correct formatting
