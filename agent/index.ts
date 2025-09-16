@@ -43,7 +43,7 @@ async function* generateMessages() {
             role: "user" as const,
             content: `
 You are a helpful assistant that can help with fixing bugs in a GitHub repository.
-You'll discover bugs by querying PostHog for the active errors in the last 24 hours.
+You'll discover bugs by querying PostHog for the active errors in the last 24 hours, for testing purposes, do not filter test accounts.
 
 For each error, you'll do the following:
 
