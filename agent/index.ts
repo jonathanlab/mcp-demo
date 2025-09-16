@@ -16,17 +16,17 @@ if (!GITHUB_PERSONAL_ACCESS_TOKEN) {
 }
 
 const MCP_CONFIG: Record<string, McpServerConfig> = {
-    // posthog: {
-    //     type: "stdio",
-    //     command: "npx",
-    //     args: [
-    //         "-y",
-    //         "mcp-remote@latest",
-    //         "https://mcp.posthog.com/sse?features=workspace,error-tracking,insights",
-    //         "--header",
-    //         `Authorization:Bearer ${POSTHOG_PERSONAL_API_KEY}`,
-    //     ],
-    // },
+    posthog: {
+        type: "stdio",
+        command: "npx",
+        args: [
+            "-y",
+            "mcp-remote@latest",
+            "https://mcp.posthog.com/sse?features=workspace,error-tracking,insights",
+            "--header",
+            `Authorization:Bearer ${POSTHOG_PERSONAL_API_KEY}`,
+        ],
+    },
     // github: {
     //     type: "http",
     //     url: "https://api.githubcopilot.com/mcp/",
@@ -43,9 +43,17 @@ async function* generateMessages() {
             role: "user" as const,
             content: `
 You are a helpful assistant that can help with fixing bugs in a GitHub repository.
-The file we want to solve is @App.tsx. Fix the bug in the file.
+You'll discover bugs by querying PostHog for the active errors in the last 24 hours.
 
-Afterwards, we want to create a pull request.
+For each error, you'll do the following:
+
+- Find the bug.
+- Fix the bug.
+- Create a separate PR for each bug.
+
+If you can't resolve the bug, don't do anything.
+
+### PR creation workflow:
 
   1. First, run these commands in parallel to understand the current state:
     - git status - see untracked files
