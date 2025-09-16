@@ -89,8 +89,8 @@ If you can't resolve the bug, don't do anything.
 const result = await query({
     prompt: generateMessages(),
     options: {
-        // mcpServers: MCP_CONFIG,
-        // strictMcpConfig: true,
+        mcpServers: MCP_CONFIG,
+        strictMcpConfig: true,
         model: "claude-sonnet-4-20250514",
         cwd: "../frontend",
         permissionMode: "bypassPermissions",
