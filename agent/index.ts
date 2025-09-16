@@ -42,7 +42,14 @@ async function* generateMessages() {
         type: "user" as const,
         message: {
             role: "user" as const,
-            content: `
+            content: `Retrieve errors and fix them.`,
+        },
+        parent_tool_use_id: null,
+        session_id: "agent-session",
+    };
+}
+
+const systemPrompt = `
 You are a helpful assistant that can help with fixing bugs in a GitHub repository.
 You'll discover bugs by querying PostHog for the active errors in the last 24 hours, for testing purposes, do not filter test accounts.
 
@@ -76,17 +83,12 @@ If you can't resolve the bug, don't do anything.
   4. Checkout to the base branch once done.
 
   Important notes:
-  - I'll use the GitHub MCP server for all GitHub tasks.
-  - I won't use the gh command via Bash tool for all GitHub tasks.
-  - I never update git config
-  - I return the PR URL when done
-  - I use a HEREDOC to pass the body to ensure correct formatting
-`,
-        },
-        parent_tool_use_id: null,
-        session_id: "agent-session",
-    };
-}
+  - You'll use the GitHub MCP server for all GitHub tasks.
+  - You won't use the gh command via Bash tool for all GitHub tasks.
+  - You never update git config
+  - You return the PR URL when done
+  - You use a HEREDOC to pass the body to ensure correct formatting
+`;
 
 const result = await query({
     prompt: generateMessages(),
@@ -96,6 +98,7 @@ const result = await query({
         model: "claude-sonnet-4-20250514",
         cwd: "../frontend",
         permissionMode: "bypassPermissions",
+        appendSystemPrompt: systemPrompt,
         hooks: {
             PreToolUse: [
                 {
