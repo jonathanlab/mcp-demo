@@ -135,6 +135,10 @@ for await (const message of result) {
         }
     }
 
+    if (message.type === "assistant") {
+        console.log(JSON.stringify(message.message.content, null, 2));
+    }
+
     if (
         message.type === "result" &&
         message.subtype === "error_during_execution"
