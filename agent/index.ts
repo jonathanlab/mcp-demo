@@ -1,9 +1,9 @@
 import { type McpServerConfig, query } from "@anthropic-ai/claude-code";
 
-const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
-if (!ANTHROPIC_API_KEY) {
-    throw new Error("ANTHROPIC_API_KEY is not set");
-}
+// const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
+// if (!ANTHROPIC_API_KEY) {
+//     throw new Error("ANTHROPIC_API_KEY is not set");
+// }
 
 const POSTHOG_PERSONAL_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY;
 if (!POSTHOG_PERSONAL_API_KEY) {
@@ -36,7 +36,17 @@ const MCP_CONFIG: Record<string, McpServerConfig> = {
     // },
 };
 
-const prompt = `
+async function* generateMessages() {
+    yield {
+        type: "user" as const,
+        message: {
+            role: "user" as const,
+            content: `
+You are a helpful assistant that can help with fixing bugs in a GitHub repository.
+The file we want to solve is @App.tsx. Fix the bug in the file.
+
+Afterwards, we want to create a pull request.
+
   1. First, run these commands in parallel to understand the current state:
     - git status - see untracked files
     - git diff - see staged/unstaged changes
@@ -61,10 +71,15 @@ const prompt = `
   - I never update git config
   - I return the PR URL when done
   - I use a HEREDOC to pass the body to ensure correct formatting
-`;
+`,
+        },
+        parent_tool_use_id: null,
+        session_id: "agent-session",
+    };
+}
 
 const result = await query({
-    prompt: "There's a bug in @App.tsx. Tell me what it is and fix it.",
+    prompt: generateMessages(),
     options: {
         // mcpServers: MCP_CONFIG,
         // strictMcpConfig: true,
@@ -76,14 +91,12 @@ const result = await query({
                 {
                     hooks: [
                         async (input, toolUseId, { signal }) => {
-                            if (input.hook_event_name !== "PreToolUse") {
-                                return { continue: true };
-                            }
+                            if (input.hook_event_name === "PreToolUse") {
+                                console.log(`Tool request: ${input.tool_name}`);
 
-                            console.log(`Tool request: ${input.tool_name}`);
-
-                            // Parse and validate tool input yourself
-                            if (input.tool_name === "Bash") {
+                                // Parse and validate tool input yourself
+                                if (input.tool_name === "Bash") {
+                                }
                             }
 
                             return { continue: true };
@@ -96,12 +109,12 @@ const result = await query({
                 {
                     hooks: [
                         async (input, toolUseId, { signal }) => {
-                            if (input.hook_event_name !== "PostToolUse") {
-                                return { continue: true };
+                            if (input.hook_event_name === "PostToolUse") {
+                                console.log(
+                                    `Tool completed: ${input.tool_name}`,
+                                );
+                                // Log or audit tool results
                             }
-
-                            console.log(`Tool completed: ${input.tool_name}`);
-                            // Log or audit tool results
                             return { continue: true };
                         },
                     ],
@@ -121,21 +134,6 @@ for await (const message of result) {
             console.warn("Failed to connect:", failedServers);
         }
     }
-
-    // if (message.type === "tool_use" && message.name === "TodoWrite") {
-    //     const todos = message.input.todos;
-
-    //     console.log("Todo Status Update:");
-    //     todos.forEach((todo, index) => {
-    //         const status =
-    //             todo.status === "completed"
-    //                 ? "✅"
-    //                 : todo.status === "in_progress"
-    //                   ? "🔧"
-    //                   : "❌";
-    //         console.log(`${index + 1}. ${status} ${todo.content}`);
-    //     });
-    // }
 
     if (
         message.type === "result" &&
