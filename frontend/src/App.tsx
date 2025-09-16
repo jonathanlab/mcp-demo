@@ -24,7 +24,9 @@ function App() {
             <div className="card">
                 <button
                     type="button"
-                    onClick={() => setCount((count) => count + 1)}
+                    onClick={() => {
+                        throw new Error("test");
+                    }}
                 >
                     count is {count}
                 </button>
