@@ -1,12 +1,10 @@
+import { type McpServerConfig, query } from "@anthropic-ai/claude-code";
 import {
-    type HookInput,
-    type McpServerConfig,
-    query,
-} from "@anthropic-ai/claude-code";
-import type {
-    BetaContentBlock,
-    BetaToolUseBlock,
-} from "@anthropic-ai/sdk/resources/beta.mjs";
+    logExecutionResult,
+    logMcpServerStatus,
+    renderAssistantMessage,
+    TodoTracker,
+} from "./utils";
 
 const POSTHOG_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY || "";
 const GITHUB_TOKEN = process.env.GITHUB_PERSONAL_ACCESS_TOKEN || "";
@@ -76,142 +74,52 @@ You are an autonomous bug-fixing agent.
 Note: Skip bugs you cannot resolve. Use GitHub MCP for all GitHub operations.
 `;
 
-async function runBugFixingAgent() {
+async function runAgent() {
     const agentConfig = {
         prompt: createAgentTask(),
         options: {
             mcpServers,
             strictMcpConfig: true,
             model: "claude-sonnet-4-20250514",
-            cwd: "../frontend",
-            permissionMode: "bypassPermissions" as const,
+            cwd: "../frontend", // Point it to wherever, or run this code as a package inside a project.
+            permissionMode: "bypassPermissions" as const, // Do not do this in production.
             appendSystemPrompt: systemPrompt,
-            hooks: {
-                PreToolUse: [
-                    {
-                        hooks: [
-                            async (input: HookInput) => {
-                                if ("tool_name" in input) {
-                                    console.log(
-                                        `🔧 Using tool: ${input.tool_name}`,
-                                    );
-                                }
-                                return { continue: true };
-                            },
-                        ],
-                    },
-                ],
-                PostToolUse: [
-                    {
-                        hooks: [
-                            async (input: HookInput) => {
-                                if ("tool_name" in input) {
-                                    console.log(
-                                        `✅ Completed: ${input.tool_name}`,
-                                    );
-                                }
-                                return { continue: true };
-                            },
-                        ],
-                    },
-                ],
-            },
         },
     };
 
     return query(agentConfig);
 }
 
-class TodoTracker {
-    private todos: any[] = [];
-
-    displayProgress() {
-        if (this.todos.length === 0) return;
-
-        const completed = this.todos.filter(
-            (t) => t.status === "completed",
-        ).length;
-        const inProgress = this.todos.filter(
-            (t) => t.status === "in_progress",
-        ).length;
-        const total = this.todos.length;
-
-        console.log(`\nProgress: ${completed}/${total} completed`);
-        console.log(`Currently working on: ${inProgress} task(s)\n`);
-
-        this.todos.forEach((todo, index) => {
-            const icon =
-                todo.status === "completed"
-                    ? "✅"
-                    : todo.status === "in_progress"
-                      ? "🔧"
-                      : "❌";
-            const text =
-                todo.status === "in_progress" ? todo.activeForm : todo.content;
-            console.log(`${index + 1}. ${icon} ${text}`);
-        });
-        console.log("\n");
-    }
-
-    trackToolUse(block: BetaToolUseBlock) {
-        this.todos = block.input.todos;
-        this.displayProgress();
-    }
-}
-
-const tracker = new TodoTracker();
-
-function renderAssistantMessage(message: BetaContentBlock[]): string {
-    const content = message.map((block) => {
-        switch (block.type) {
-            case "text":
-                return block.text;
-            case "tool_use":
-                if (block.name === "TodoWrite") {
-                    tracker.trackToolUse(block);
-                    return "";
-                }
-                return `[Tool: ${block.name}(${JSON.stringify(block.input, null, 2)})]`;
-            case "thinking":
-                return `[Thinking: ${block.thinking}]`;
-            default:
-                return JSON.stringify(block);
-        }
-    });
-    return content.join("\n");
-}
+const tracker = new TodoTracker(); // Used for rendering the assistant todo's tool.
 
 async function main() {
     console.log("Starting Bug-Fixing Agent...\n");
-    const result = await runBugFixingAgent();
+
+    const result = await runAgent();
 
     for await (const message of result) {
         switch (message.type) {
             case "system":
                 if (message.subtype === "init") {
-                    const failedServers = message.mcp_servers.filter(
-                        (server) => server.status !== "connected",
-                    );
-                    if (failedServers.length > 0) {
-                        console.warn("⚠️  Failed connections:", failedServers);
-                    } else {
-                        console.log("✅ All MCP servers connected\n");
-                    }
+                    logMcpServerStatus(message);
                 }
                 break;
 
             case "assistant": {
-                const content = renderAssistantMessage(message.message.content);
-                content && console.log("Agent:", content, "\n");
+                const content = renderAssistantMessage(
+                    message.message.content,
+                    tracker,
+                );
+
+                if (content) {
+                    console.log("Agent:", content, "\n");
+                }
+
                 break;
             }
 
             case "result":
-                if (message.subtype === "error_during_execution") {
-                    console.error("❌ Execution failed");
-                } else {
-                    console.log("\n✨ Task completed successfully!\n");
-                }
+                logExecutionResult(message);
                 break;
         }
     }
