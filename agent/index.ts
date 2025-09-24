@@ -3,6 +3,7 @@ import {
     type McpServerConfig,
     query,
 } from "@anthropic-ai/claude-code";
+import type { BetaContentBlock } from "@anthropic-ai/sdk/resources/beta.mjs";
 
 const POSTHOG_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY || "";
 const GITHUB_TOKEN = process.env.GITHUB_PERSONAL_ACCESS_TOKEN || "";
@@ -118,18 +119,32 @@ async function runBugFixingAgent() {
     return query(agentConfig);
 }
 
+function renderAssistantMessage(message: BetaContentBlock[]): string {
+    const content = message.map((block) => {
+        switch (block.type) {
+            case "text":
+                return block.text;
+            case "tool_use":
+                return `[Tool: ${block.name}(${JSON.stringify(block.input, null, 2)})]`;
+            case "thinking":
+                return `[Thinking: ${block.thinking}]`;
+            default:
+                return JSON.stringify(block);
+        }
+    });
+    return content.join("\n");
+}
+
 async function main() {
-    console.log("🚀 Starting Autonomous Bug-Fixing Agent\n");
+    console.log("Starting Bug-Fixing Agent...\n");
 
     const result = await runBugFixingAgent();
 
     for await (const message of result) {
-        const typedMessage = message;
-
-        switch (typedMessage.type) {
+        switch (message.type) {
             case "system":
-                if (typedMessage.subtype === "init") {
-                    const failedServers = typedMessage.mcp_servers.filter(
+                if (message.subtype === "init") {
+                    const failedServers = message.mcp_servers.filter(
                         (server) => server.status !== "connected",
                     );
                     if (failedServers.length > 0) {
@@ -142,13 +157,14 @@ async function main() {
 
             case "assistant":
                 console.log(
-                    "🤖 Agent:",
-                    JSON.stringify(typedMessage.message.content, null, 2),
+                    "Agent:",
+                    renderAssistantMessage(message.message.content),
+                    "\n",
                 );
                 break;
 
             case "result":
-                if (typedMessage.subtype === "error_during_execution") {
+                if (message.subtype === "error_during_execution") {
                     console.error("❌ Execution failed");
                 } else {
                     console.log("\n✨ Task completed successfully!\n");
