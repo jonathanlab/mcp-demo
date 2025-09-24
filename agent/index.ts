@@ -150,6 +150,7 @@ class TodoTracker {
                 todo.status === "in_progress" ? todo.activeForm : todo.content;
             console.log(`${index + 1}. ${icon} ${text}`);
         });
+        console.log("\n");
     }
 
     trackToolUse(block: BetaToolUseBlock) {
