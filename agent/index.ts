@@ -3,7 +3,10 @@ import {
     type McpServerConfig,
     query,
 } from "@anthropic-ai/claude-code";
-import type { BetaContentBlock } from "@anthropic-ai/sdk/resources/beta.mjs";
+import type {
+    BetaContentBlock,
+    BetaToolUseBlock,
+} from "@anthropic-ai/sdk/resources/beta.mjs";
 
 const POSTHOG_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY || "";
 const GITHUB_TOKEN = process.env.GITHUB_PERSONAL_ACCESS_TOKEN || "";
@@ -119,12 +122,54 @@ async function runBugFixingAgent() {
     return query(agentConfig);
 }
 
+class TodoTracker {
+    private todos: any[] = [];
+
+    displayProgress() {
+        if (this.todos.length === 0) return;
+
+        const completed = this.todos.filter(
+            (t) => t.status === "completed",
+        ).length;
+        const inProgress = this.todos.filter(
+            (t) => t.status === "in_progress",
+        ).length;
+        const total = this.todos.length;
+
+        console.log(`\nProgress: ${completed}/${total} completed`);
+        console.log(`Currently working on: ${inProgress} task(s)\n`);
+
+        this.todos.forEach((todo, index) => {
+            const icon =
+                todo.status === "completed"
+                    ? "✅"
+                    : todo.status === "in_progress"
+                      ? "🔧"
+                      : "❌";
+            const text =
+                todo.status === "in_progress" ? todo.activeForm : todo.content;
+            console.log(`${index + 1}. ${icon} ${text}`);
+        });
+    }
+
+    trackToolUse(block: BetaToolUseBlock) {
+        this.todos = block.input.todos;
+        this.displayProgress();
+    }
+}
+
+const tracker = new TodoTracker();
+
 function renderAssistantMessage(message: BetaContentBlock[]): string {
     const content = message.map((block) => {
         switch (block.type) {
             case "text":
                 return block.text;
             case "tool_use":
+                if (block.name === "TodoWrite") {
+                    tracker.trackToolUse(block);
+                    return "";
+                }
                 return `[Tool: ${block.name}(${JSON.stringify(block.input, null, 2)})]`;
             case "thinking":
                 return `[Thinking: ${block.thinking}]`;
@@ -137,7 +182,6 @@ function renderAssistantMessage(message: BetaContentBlock[]): string {
 
 async function main() {
     console.log("Starting Bug-Fixing Agent...\n");
-
     const result = await runBugFixingAgent();
 
     for await (const message of result) {
@@ -155,13 +199,11 @@ async function main() {
                 }
                 break;
 
-            case "assistant":
-                console.log(
-                    "Agent:",
-                    renderAssistantMessage(message.message.content),
-                    "\n",
-                );
+            case "assistant": {
+                const content = renderAssistantMessage(message.message.content);
+                content && console.log("Agent:", content, "\n");
                 break;
+            }
 
             case "result":
                 if (message.subtype === "error_during_execution") {
