@@ -29,10 +29,10 @@ export class TodoTracker {
         this.todos.forEach((todo, index) => {
             const icon =
                 todo.status === "completed"
-                    ? ""
+                    ? "✅"
                     : todo.status === "in_progress"
-                      ? "='"
-                      : "L";
+                      ? "🔄"
+                      : "-";
             const text =
                 todo.status === "in_progress" ? todo.activeForm : todo.content;
             console.log(`${index + 1}. ${icon} ${text}`);
@@ -47,7 +47,10 @@ export class TodoTracker {
     }
 }
 
-export function renderAssistantMessage(message: BetaContentBlock[], tracker: TodoTracker): string {
+export function renderAssistantMessage(
+    message: BetaContentBlock[],
+    tracker: TodoTracker,
+): string {
     const content = message.map((block) => {
         switch (block.type) {
             case "text":
