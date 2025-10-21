@@ -1,78 +1,27 @@
-import { type McpServerConfig, query } from "@anthropic-ai/claude-code";
+import { query } from "@anthropic-ai/claude-code";
 import {
     logExecutionResult,
     logMcpServerStatus,
     renderAssistantMessage,
     TodoTracker,
 } from "./utils";
+import { createMcpServers, loadConfig } from "./config";
+import { BUG_FIX_TASK_PROMPT, BUG_FIXING_SYSTEM_PROMPT } from "./prompts";
 
-const POSTHOG_API_KEY = process.env.POSTHOG_PERSONAL_API_KEY || "";
-const GITHUB_TOKEN = process.env.GITHUB_PERSONAL_ACCESS_TOKEN || "";
-
-if (!POSTHOG_API_KEY || !GITHUB_TOKEN) {
-    throw new Error("Missing required API keys");
-}
-
-const mcpServers: Record<string, McpServerConfig> = {
-    posthog: {
-        type: "stdio",
-        command: "npx",
-        args: [
-            "-y",
-            "mcp-remote@latest",
-            "https://mcp.posthog.com/sse?features=workspace,error-tracking,insights",
-            "--header",
-            `Authorization:Bearer ${POSTHOG_API_KEY}`,
-        ],
-    },
-    github: {
-        type: "http",
-        url: "https://api.githubcopilot.com/mcp/",
-        headers: {
-            Authorization: `Bearer ${GITHUB_TOKEN}`,
-            "X-MCP-Toolsets": "issues,pull_requests",
-        },
-    },
-};
+const config = loadConfig();
+const mcpServers = createMcpServers(config);
 
 async function* createAgentTask() {
     yield {
         type: "user" as const,
         message: {
             role: "user" as const,
-            content: "Find and fix all active errors from the last 24 hours.",
+            content: BUG_FIX_TASK_PROMPT,
         },
         parent_tool_use_id: null,
         session_id: "bug-fix-session",
     };
 }
-
-const systemPrompt = `
-You are an autonomous bug-fixing agent.
-
-## Your Mission
-
-1. Query PostHog for errors from the last 24 hours (include test accounts for demo)
-2. For each error found:
-   - Locate the bug in the codebase
-   - Implement a fix
-   - Create a pull request
-
-## PR Creation Process
-1. Analyze the current git state (status, diff, history)
-2. Create a feature branch for the fix
-3. Push changes and create PR via GitHub MCP
-4. Return to main branch when complete
-
-## PR Format
-## Summary
-- Brief description of the bug and fix
-
-## Test Plan
-- Steps to verify the fix works
-
-Note: Skip bugs you cannot resolve. Use GitHub MCP for all GitHub operations.
-`;
 
 async function runAgent() {
     const agentConfig = {
@@ -83,7 +32,7 @@ async function runAgent() {
             model: "claude-sonnet-4-20250514",
             cwd: "../frontend", // Point it to wherever, or run this code as a package inside a project.
             permissionMode: "bypassPermissions" as const, // Do not do this in production.
-            appendSystemPrompt: systemPrompt,
+            appendSystemPrompt: BUG_FIXING_SYSTEM_PROMPT,
         },
     };
 

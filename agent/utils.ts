@@ -1,13 +1,8 @@
 import type {
     BetaContentBlock,
     BetaToolUseBlock,
-} from "@anthropic-ai/sdk/resources/beta.mjs";
-
-interface Todo {
-    content: string;
-    status: "pending" | "in_progress" | "completed";
-    activeForm: string;
-}
+    Todo,
+} from "./types";
 
 export class TodoTracker {
     private todos: Todo[] = [];
@@ -70,17 +65,7 @@ export function renderAssistantMessage(
     return content.join("\n");
 }
 
-interface McpServer {
-    status: string;
-    [key: string]: unknown;
-}
-
-interface McpStatusMessage {
-    mcp_servers: McpServer[];
-    [key: string]: unknown;
-}
-
-export function logMcpServerStatus(message: McpStatusMessage) {
+export function logMcpServerStatus(message: import("./types").McpStatusMessage) {
     const failedServers = message.mcp_servers.filter(
         (server) => server.status !== "connected",
     );
@@ -91,12 +76,7 @@ export function logMcpServerStatus(message: McpStatusMessage) {
     }
 }
 
-interface ExecutionResultMessage {
-    subtype: string;
-    [key: string]: unknown;
-}
-
-export function logExecutionResult(message: ExecutionResultMessage) {
+export function logExecutionResult(message: import("./types").ExecutionResultMessage) {
     if (message.subtype === "error_during_execution") {
         console.error("L Execution failed");
     } else {
