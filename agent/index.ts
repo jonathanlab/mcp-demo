@@ -44,6 +44,7 @@ async function* createAgentTask() {
         },
         parent_tool_use_id: null,
         session_id: "bug-fix-session",
+        session_title: "Bug-Fixing Agent Session: Detecting and Resolving All Active Errors from Last Day",
     };
 }
 
